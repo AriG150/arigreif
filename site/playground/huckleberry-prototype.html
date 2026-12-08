@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Night Waking Prototype</title>
+<meta name="claude:search" content="A working phone prototype of a baby sleep tracker concept where a parent can pause the night sleep timer during a night wake, log what happened, then resume. Real running timers, a details sheet, a night summary with tappable wake cards, a bottle feeding editor and a weekly sleep report. Looks like a light-mode mobile app inside a phone frame, with demo controls beside it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Oswald:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, quiet, 3 a.m. friendly; the phone is the whole show.
+   IDEA: a shipped baby-tracker app screen that you can actually use one-handed.
+   PICTURE: the phone itself, live timers, the big round STOP / RESUME button.
+   COLOUR and TYPE: app cyan #36D1E8 on white, ink #3B4760; Oswald digits, Figtree text.
+   LAYOUT: phone left, short demo panel right; stacks under 900px; #embed shows the phone only. */
+:root{color-scheme:light dark;--bg:light-dark(#E9EDF2,#12161D);--ink:light-dark(#2B3447,#E8ECF2);--mut:light-dark(#5D6880,#A9B3C4);--card:light-dark(#FFFFFF,#1C222C);--line:light-dark(#D7DCE3,#2C3442);
+--cy:#36D1E8;--cyd:#1FA9C0;--ai:#3B4760;--am:#6B778C;--as:#8A94A6;--al:#E3E6EA;--ab:#F3F5F8;--green:#8DD13B;--save:#8BD43F;--orange:#F08A33}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid #7FDFEF;outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto;padding:clamp(20px,4vw,48px) 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+.device{position:relative;width:417px;height:876px;border-radius:64px;border:12px solid #12161D;background:#fff;color:var(--ai);overflow:hidden;box-shadow:0 0 0 2px #3A4250,0 30px 60px -20px rgba(20,30,50,.45)}
+.sbar{position:absolute;top:0;left:0;right:0;height:54px;z-index:6;background:#fff;color:#000;display:flex;align-items:center;justify-content:space-between;padding:4px 30px 0 52px;font:600 17px/1 -apple-system,"SF Pro Text",Figtree,system-ui,sans-serif;letter-spacing:-.2px;pointer-events:none}
+.sbar .icons{display:flex;align-items:center;gap:6px}
+.island{position:absolute;top:11px;left:50%;width:124px;height:36px;margin-left:-62px;border-radius:20px;background:#000}
+.phone{position:absolute;top:54px;bottom:34px;left:0;right:0;overflow:hidden;background:#fff}
+.homebar{position:absolute;left:0;right:0;bottom:0;height:34px;z-index:6;background:#fff;display:grid;place-items:center;pointer-events:none}
+.homebar i{width:134px;height:5px;border-radius:3px;background:#000;margin-top:6px}
+.panel h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:4px 0 12px;text-wrap:balance}
+.panel p{color:var(--mut);margin:0 0 16px;max-width:60ch}
+.note{font-size:14px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0}
+.ctl button{min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--line);background:var(--card)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:24px;padding:3px;background:var(--card)}
+.seg button{border:0;background:none;min-height:40px;padding:0 18px;border-radius:20px}
+.seg button[aria-pressed=true]{background:var(--cy);color:#fff;font-weight:700}
+.steps{margin:0 0 18px;padding-left:20px;color:var(--mut)}.steps li{margin:4px 0}
+body.embed .panel{display:none}body.embed .wrap{display:block;padding:0;max-width:none}body.embed{background:transparent}
+body.embed .device{margin:10px auto}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr);justify-items:center}.panel{max-width:560px}}
+@media(max-width:520px){body:not(.embed) .wrap{padding:0 0 24px}body:not(.embed) .device{width:100%;height:100dvh;min-height:640px;border:0;border-radius:0;box-shadow:none}body:not(.embed) .sbar,body:not(.embed) .homebar{display:none}body:not(.embed) .phone{top:0;bottom:0}.panel{padding:0 16px}}
+body.embed .device{flex:none}
+/* ---------- app ---------- */
+.scr{position:absolute;inset:0;display:flex;flex-direction:column;background:#fff;font-size:15px}
+.body{flex:1;overflow-y:auto;position:relative;scrollbar-width:none}.body::-webkit-scrollbar{display:none}
+.hd{height:56px;flex:none;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid var(--al);background:#fff;position:relative}
+.hd .ttl{position:absolute;left:0;right:0;text-align:center;font-weight:600;font-size:16px;pointer-events:none}
+.hd .x{width:40px;height:40px;border:0;background:none;display:grid;place-items:center;margin-left:-8px;color:var(--ai)}
+.faq{margin-left:auto;font-weight:700;color:#4D7C0F;font-size:14px}
+.av{width:34px;height:34px;border-radius:50%;background:#F6C9A0;color:#fff;font-weight:700;display:grid;place-items:center}
+.kid{font-weight:600;font-size:20px;display:flex;align-items:center;gap:4px}
+.logo{position:absolute;left:50%;top:9px;transform:translateX(-50%)}
+.hicons{margin-left:auto;display:flex;gap:14px;color:var(--am)}
+.nav{flex:none;height:68px;display:grid;grid-template-columns:repeat(6,1fr);border-top:1px solid var(--al);background:#fff}
+.nav button{border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;color:#59667D}
+.nav button.on{color:#9AA400}
+.ss{background:#F4F2F0;padding:14px 0 18px;position:relative;overflow:hidden}
+.ss .pill{display:inline-block;background:#CDD10A;color:#fff;font-weight:700;font-size:18px;padding:7px 22px 7px 16px;border-radius:0 22px 22px 0}
+.ss b{display:block;margin:14px 16px 0;font-size:17px}.ss .sl{display:block;margin:2px 16px 0}
+.ss .moon{position:absolute;right:18px;top:20px;color:#BDEBF4}
+.cards{display:flex;flex-direction:column;gap:10px;padding:10px 14px 14px}
+.tc{position:relative;height:76px;border-radius:20px;border:0;color:#fff;text-align:left;padding:0 0 0 112px;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+.tc b{font-size:22px;line-height:1.1}.tc small{font-size:12px;font-weight:700}
+.tc svg{position:absolute;left:-4px;top:2px}
+.tc.static{cursor:default}
+.row{display:flex;justify-content:space-between;align-items:center;height:58px;margin:0 14px;border-bottom:1px solid var(--al)}
+.row u{text-decoration:none;border-bottom:2px solid var(--cy);padding-bottom:1px}
+.row u.ph{color:var(--as)}
+.status{display:flex;justify-content:center;margin-top:16px;min-height:26px}
+#add.stopped .zone{min-height:calc(100% - 196px);display:flex;flex-direction:column;justify-content:center;padding-bottom:12px}
+#add.stopped .ctrls,#add.stopped .pillw{display:none}
+#add.stopped .status{margin-top:0}
+.chip{display:inline-flex;align-items:center;gap:6px;background:#E6F8FB;color:#157A8C;font-weight:700;font-size:12px;padding:4px 12px;border-radius:14px}
+.timer{text-align:center;margin-top:22px}
+.dig{font-family:Oswald,sans-serif;font-weight:500;font-size:54px;line-height:1.15;letter-spacing:.5px;transition:color .25s}
+.dig.dim{color:#AEB6C2}
+.units{display:flex;justify-content:center;gap:52px;font-size:11px;font-weight:700;color:var(--am);margin-left:4px}
+.pillw{display:flex;justify-content:center;height:30px;margin-top:12px}
+.ctrls{display:flex;align-items:center;justify-content:center;gap:22px;min-height:190px;margin-top:4px}
+.cb{position:relative;border:0;border-radius:50%;display:grid;place-items:center;font-family:Oswald,sans-serif;line-height:1;transition:width .25s ease-out,height .25s ease-out,background .25s,color .25s,box-shadow .25s,font-size .25s}
+.cb .in{display:flex;flex-direction:column;align-items:center;gap:4px}
+.cb.big{width:150px;height:150px;background:var(--cy);color:#fff;font-size:26px}
+.cb.big::after{content:"";position:absolute;inset:-10px;border:1.5px dashed var(--cy);border-radius:50%}
+.cb.small{width:72px;height:72px;background:#fff;color:var(--cyd);box-shadow:inset 0 0 0 1.5px var(--cy);font-size:13px}
+.cb.big svg{width:24px;height:24px}.cb.small svg{width:16px;height:16px}
+.cb.hide{display:none}
+.help{text-align:center;color:var(--am);font-size:12.5px;margin:6px 40px 0}
+.links{display:flex;justify-content:space-between;align-items:center;margin:18px 24px 10px;min-height:44px}
+.lk{border:0;background:none;color:var(--cyd);font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 4px}
+.lk.reset{font-weight:600}
+.sheet{position:relative;margin-top:8px;border-radius:26px 26px 0 0;background:#fff;box-shadow:0 -6px 18px -8px rgba(40,50,70,.18);padding:10px 0 20px}
+.sheet h2{text-align:center;font-size:20px;font-weight:700;margin:12px 0 0}.sheet .opt{text-align:center;color:var(--as);font-size:13px;font-weight:600;margin-bottom:8px}
+.sheet .info{position:absolute;right:18px;top:24px;color:#9AA3B2}
+.dsec{padding:14px 0 18px}.dsec+.dsec{border-top:0}.dsec.gap{border-top:12px solid var(--ab)}
+.dsec h3{margin:0 16px 14px;font-size:15px;font-weight:700;color:var(--ai)}.dsec h3.caps{text-transform:uppercase;letter-spacing:.3px}
+.dsec .sub{margin:-8px 16px 12px;font-size:12.5px;color:var(--am)}
+.drow{display:flex;gap:2px;overflow-x:auto;padding:0 6px;scrollbar-width:none;scroll-snap-type:x proximity}.drow::-webkit-scrollbar{display:none}
+.dopt{flex:none;width:78px;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px 2px;font-size:13px;line-height:1.3;color:var(--ai);text-align:center;scroll-snap-align:start}
+.dopt .ib{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;transition:background .15s ease-out,box-shadow .15s ease-out}
+.dopt[aria-pressed=true] .ib{background:#E3F7FA;box-shadow:inset 0 0 0 1.5px var(--cy)}
+.dopt[aria-pressed=true] span:last-child{font-weight:700}
+.dopt:disabled{opacity:.4;cursor:not-allowed}
+.sec{padding:12px 16px 14px;border-bottom:8px solid var(--ab)}
+.sec h3{font-size:12px;letter-spacing:.6px;font-weight:700;margin:0 0 4px;color:var(--ai)}
+.sec .sub{font-size:12.5px;color:var(--am);margin-bottom:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.ch{border:1px solid var(--al);background:#fff;border-radius:18px;min-height:36px;padding:0 14px;font-size:13.5px;color:var(--ai)}
+.ch[aria-pressed=true]{background:var(--cy);border-color:var(--cy);color:#fff;font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tile{border:0;background:none;border-radius:6px;padding:8px 2px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12.5px;color:var(--ai);transition:background .15s ease-out,color .15s ease-out}
+.tile[aria-pressed=true]{background:#E3F7FA;box-shadow:inset 0 0 0 1.5px var(--cy);font-weight:700}
+.tile:disabled{opacity:.4;cursor:not-allowed}
+.note2{margin:10px 16px 0;color:var(--cyd);font-weight:600;font-size:14px}
+.foot{flex:none;padding:12px 14px 22px;border-top:1px solid var(--al);background:#fff}
+.save{width:100%;min-height:52px;border:0;border-radius:26px;background:var(--save);color:#fff;font-weight:700;font-size:17px}
+.save:disabled{opacity:.45}
+/* summary */
+.gray{background:var(--ab);min-height:100%;padding:14px 14px 20px}
+.sum{background:#fff;border-radius:18px;padding:14px 16px;margin-bottom:14px}
+.sum small{color:var(--am);font-size:12.5px}.sum b{display:block;font-size:24px;margin:2px 0}.sum span{color:var(--am);font-size:13px}
+.tl{display:grid;grid-template-columns:56px 28px minmax(0,1fr);column-gap:6px}
+.tt{font-size:12px;color:var(--am);text-align:right;padding-top:6px;white-space:nowrap}
+.rail{display:flex;justify-content:center;position:relative}
+.rail i{width:5px;background:#BDEBF4;border-radius:3px}
+.rail .dot{width:28px;height:28px;border-radius:50%;background:#fff;display:grid;place-items:center;margin-top:2px}
+.ms b{display:block;font-size:15px;padding-top:4px}.ms small{color:var(--am);font-size:12.5px}
+.seglab{font-size:12px;color:var(--am);align-self:center;padding:8px 0}
+.wc{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:#fff;border:1px solid #E6E9EE;border-radius:18px;padding:12px 10px 12px 12px;margin:6px 0;box-shadow:0 2px 6px rgba(40,50,70,.06)}
+.th{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;flex:none}
+.wc .inf{flex:1;display:flex;flex-direction:column;gap:3px}
+.wc b{font-size:16px}.wc .tm{font-size:13px;color:var(--am)}.wc .dt{font-size:12.5px;color:var(--am)}
+.pl{align-self:flex-start;color:#fff;font-weight:700;font-size:12px;border-radius:12px;padding:3px 10px}
+.pl.ok{background:#2E7D4F}.pl.todo{background:var(--orange)}
+.ov{position:absolute;inset:0;background:rgba(30,40,60,.35);display:flex;align-items:flex-end;z-index:5}
+.ov .pick{background:#fff;width:100%;border-radius:22px 22px 0 0;padding:16px 16px 26px}
+.ov h3{margin:0 0 12px;font-size:16px;text-align:center}
+/* feed */
+.segc{display:flex;margin:8px 14px 0;border:1px solid var(--al);border-radius:4px;overflow:hidden}
+.segc button{flex:1;min-height:32px;border:0;background:#fff;font-size:13px;font-weight:600;color:var(--ai)}
+.segc button[aria-pressed=true]{background:#A0D35A;color:#fff}
+.frow{display:flex;justify-content:space-between;align-items:center;min-height:60px;margin:0 14px;border-bottom:1px solid var(--al);font-size:16px}
+.frow.nb{border-bottom:0}
+.frow u,.frow .lnk{text-decoration:none;border:0;background:none;padding:0 0 2px;font-size:16px;color:var(--ai);border-bottom:1.5px solid var(--cy)}
+.unit{display:flex;justify-content:center;margin:12px 0 44px}
+.unit button{width:56px;min-height:38px;border:1px solid #EEF0F3;background:#fff;font-size:12.5px;font-weight:700;color:var(--ai)}
+.unit button[aria-pressed=true]{background:#6CCDE4;border-color:#6CCDE4;color:#fff}
+.unit button:first-child{border-radius:4px 0 0 4px}.unit button:last-child{border-radius:0 4px 4px 0}
+.amt{display:flex;justify-content:space-between;align-items:flex-end;margin:0 14px;padding-bottom:12px;border-bottom:1px solid var(--al)}
+.amt span{font-size:15.5px;line-height:1.25}.amt small{display:block;font-size:12px;color:var(--am)}
+.amt b{font-weight:400;font-size:16px;border-bottom:1.5px solid var(--cy);padding-bottom:2px}
+input[type=range]{-webkit-appearance:none;appearance:none;display:block;width:calc(100% - 44px);margin:24px 22px 0;height:28px;background:none;--p:33%}
+input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:linear-gradient(90deg,#E5487E var(--p),#F1F1F3 var(--p))}
+input[type=range]::-moz-range-track{height:10px;border-radius:5px;background:linear-gradient(90deg,#E5487E var(--p),#F1F1F3 var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-6px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(40,50,70,.3)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(40,50,70,.3)}
+.scale{display:flex;justify-content:space-between;margin:6px 18px 0;font-size:11.5px;font-weight:700;color:var(--ai)}
+.nbox{margin:28px 14px 0 26px;border-top:1px solid var(--al);border-bottom:1px solid var(--al)}
+.ntxt{display:block;width:100%;min-height:46px;border:0;background:none;padding:0;text-align:right;font:15px Figtree,sans-serif;color:var(--ai)}
+.ntxt::placeholder{color:#A9B1BE}
+/* reports */
+.tabs{display:flex;margin:8px 12px;border:1px solid var(--al);border-radius:6px;overflow:hidden;flex:1}
+.tabs button{flex:1;min-height:40px;border:0;background:#fff;font-size:14.5px}
+.tabs button.on{background:var(--green);color:#fff}
+.wk{display:grid;grid-template-columns:46px repeat(7,minmax(0,1fr));align-items:end;padding:8px 0 4px;border-top:10px solid #E4E7EC}
+.wk div{text-align:center;font-size:12.5px;color:var(--am);line-height:1.35;padding-bottom:6px;border-bottom:3px solid transparent}
+.wk div.on{color:var(--ai);border-bottom-color:#36C9E3;margin:0 6px}
+.wk .mo{font-weight:700;color:var(--ai);font-size:13px}
+.chart{position:relative;height:330px;margin:6px 0 0}
+.chart .gl{position:absolute;left:46px;right:0;height:1px;background:#F0F2F5}
+.chart .lb{position:absolute;left:0;width:40px;text-align:right;font-size:10.5px;color:var(--as);transform:translateY(-50%)}
+.cols{position:absolute;left:46px;right:0;top:0;bottom:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.col{position:relative}
+.bar{position:absolute;left:50%;width:24px;margin-left:-12px;background:#3DD0E6;border-radius:2px}
+.bar.nap{background:#B3ECF5}.bar.sel{background:var(--green)}.bar.live{background:var(--cy);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.65}}
+.tick{position:absolute;left:50%;width:24px;margin-left:-12px;height:2px;background:#fff}
+.mk{position:absolute;left:50%;margin-left:14px;width:22px;height:22px;border-radius:50%;background:#fff;display:grid;place-items:center;transform:translateY(-50%);box-shadow:0 0 0 1.5px currentColor}
+.entry{border-top:8px solid #E4E7EC;position:relative;padding:10px 14px 12px 22px}
+.entry::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--green)}
+.entry.live::before{background:var(--cy)}
+.eh{display:flex;align-items:center;gap:12px}.eh .t{flex:1}.eh .t div:first-child{color:var(--am);font-size:15px}.eh .t div:last-child{color:var(--as);font-size:13.5px}
+.wl{font-size:12.5px;margin-top:6px;display:flex;align-items:center;gap:8px}
+.wl:first-of-type{font-weight:600}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="device" id="device" aria-label="Phone prototype">
+    <div class="sbar" aria-hidden="true"><span id="sbTime">9:41</span><span class="island"></span><span class="icons"><svg width="19" height="12" viewBox="0 0 19 12" fill="currentColor"><rect x="0" y="8" width="3.2" height="4" rx="1"/><rect x="5" y="5.5" width="3.2" height="6.5" rx="1"/><rect x="10" y="3" width="3.2" height="9" rx="1"/><rect x="15" y="0" width="3.2" height="12" rx="1"/></svg><svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor"><path d="M8.5 2.3c2.4 0 4.6.9 6.3 2.5l1.2-1.2A10.6 10.6 0 0 0 8.5.6 10.6 10.6 0 0 0 1 3.6l1.2 1.2a9 9 0 0 1 6.3-2.5zm0 3.4c1.5 0 2.8.5 3.9 1.5l1.2-1.2a7.3 7.3 0 0 0-10.2 0L4.6 7.2a5.6 5.6 0 0 1 3.9-1.5zm0 3.4c.6 0 1.1.2 1.5.6L8.5 11.2 7 9.7c.4-.4.9-.6 1.5-.6z"/></svg><svg width="27" height="13" viewBox="0 0 27 13" fill="currentColor"><rect x=".5" y=".5" width="23" height="12" rx="3.8" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="17" height="9" rx="2.5"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2z" opacity=".45"/></svg></span></div>
+    <div class="phone" id="phone"></div>
+    <div class="homebar" aria-hidden="true"><i></i></div>
+  </div>
+  <aside class="panel">
+    <h1>Pause a night wake without ending the sleep</h1>
+    <p>A working prototype: the timers really run. Pause when John wakes, log what happened, resume, then stop and save the night.</p>
+    <div class="seg" role="group" aria-label="Mode">
+      <button id="mDemo" aria-pressed="true">Demo night</button>
+      <button id="mFresh" aria-pressed="false">Start fresh</button>
+    </div>
+    <div class="ctl">
+      <button id="skip">Skip ahead 1 hour</button>
+      <button id="reset">Reset</button>
+    </div>
+    <ol class="steps">
+      <li>Tap <b>PAUSE</b>. The sleep timer holds and a wake timer starts.</li>
+      <li>Tap <b>Add Details</b> and choose what happened, such as Feed.</li>
+      <li>Tap <b>RESUME</b>, then <b>STOP</b> and <b>Save</b>.</li>
+      <li>On the night summary, tap the Feed card to add the amount.</li>
+      <li>Save the night to see it in the weekly report.</li>
+    </ol>
+    <p class="note">Demo night starts mid-sleep at 7:05 PM; Skip ahead moves the demo clock forward. Other days in the report and the other tracker cards are sample data.</p>
+    <p class="note">Independent concept by Ari Greif, not affiliated with or endorsed by Huckleberry.</p>
+  </aside>
+</div>
+<script>
+{
+const KEY = 'night-wake-proto-v1';
+const phone = document.getElementById('phone');
+if (location.hash === '#embed') document.body.classList.add('embed');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const P = {
+  x: '<path d="M6 6l12 12M18 6L6 18"/>', back: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 6l6 6-6 6"/>', down: '<path d="M6 9l6 6 6-6"/>',
+  moon: '<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>', gear: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+  pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>', filter: '<circle cx="8" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/><path d="M11 7h9M4 7h1.5M4 17h9.5M18.5 17H20"/>',
+  sleep: '<path d="M18 15A7.5 7.5 0 1 1 9 5.5a6 6 0 0 0 9 9.5z"/><path d="M14 3h4l-4 4h4"/>',
+  feed: '<path d="M9 8.5h6V19a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2z"/><path d="M9.8 8.5V6.5h4.4v2M11 6.5V3.8a1 1 0 0 1 2 0v2.7M9 12.5h2.6M9 15.5h2.6"/>',
+  diaper: '<path d="M3 6h18v4a9 9 0 0 1-18 0z"/><path d="M3 9h3M18 9h3"/>',
+  noise: '<path d="M4 10v4h3l4 4V6L7 10z"/><path d="M15 9a4 4 0 0 1 0 6M17.5 6.5a7.5 7.5 0 0 1 0 11"/>',
+  medicine: '<g transform="rotate(-45 12 12)"><rect x="2.5" y="8.5" width="19" height="7" rx="3.5"/><path d="M12 8.5v7"/></g>',
+  comfort: '<path d="M12 9.6s-2.8-1.7-2.8-3.7a1.6 1.6 0 0 1 2.8-1 1.6 1.6 0 0 1 2.8 1c0 2-2.8 3.7-2.8 3.7z"/><path d="M3 13.5h2.5l3.3-1a2.2 2.2 0 0 1 1.7.2l3.1 1.7a1.1 1.1 0 0 1-.9 2l-2.7-.6"/><path d="M5.5 19.5H8l6.3-1.3 5.6-3.7a1.3 1.3 0 0 0-1.4-2.2l-4.2 2.2"/><path d="M3 12.5v8"/>',
+  other: '<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01"/>',
+  upsetZ: '<circle cx="11" cy="13.5" r="7.5"/><path d="M8.5 12h.01M13.5 12h.01M8.6 17.2a3.4 3.4 0 0 1 4.8 0"/><path d="M17.5 3.5h2.5l-2.5 2.5h2.5M20.5 7h1.5L20.5 8.5H22" stroke-width="1.2"/>',
+  contentZ: '<circle cx="11" cy="13.5" r="7.5"/><path d="M7.8 12.3a1.3 1.3 0 0 1 2.4 0M11.8 12.3a1.3 1.3 0 0 1 2.4 0M8.3 15.3a3.6 3.6 0 0 0 5.4 0"/><path d="M17.5 3.5h2.5l-2.5 2.5h2.5M20.5 7h1.5L20.5 8.5H22" stroke-width="1.2"/>',
+  w10: '<circle cx="12" cy="13.5" r="7.5"/><path d="M10 2.8h4M12 2.8v3.2"/><path d="M12 13.5V6A7.5 7.5 0 0 1 17.3 8.2z" fill="currentColor"/>',
+  w20: '<circle cx="12" cy="13.5" r="7.5"/><path d="M10 2.8h4M12 2.8v3.2"/><path d="M12 13.5V6a7.5 7.5 0 0 1 7.5 7.5z" fill="currentColor"/>',
+  wLong: '<circle cx="12" cy="13.5" r="7.5"/><path d="M10 2.8h4M12 2.8v3.2"/><path d="M12 13.5V6a7.5 7.5 0 0 1 0 15z" fill="currentColor"/>',
+  crib: '<path d="M3.5 7v13M20.5 7v13M3.5 9.5h17M3.5 17h17M7.5 9.5V17M11.5 9.5V17M15.5 9.5V17"/><path d="M3.5 17c0 1.7 3.8 2.5 8.5 2.5s8.5-.8 8.5-2.5" />',
+  nursing: '<circle cx="12" cy="5.5" r="2.5"/><path d="M6 21v-3.5A6 6 0 0 1 12 11.5a6 6 0 0 1 6 6V21"/><circle cx="10" cy="15.8" r="2.1"/><path d="M12 16.5c2.2 1.2 4.3.6 5.3-1"/>',
+  held: '<circle cx="11" cy="5.5" r="2.5"/><path d="M5 21v-4.5A6 6 0 0 1 11 10.5a6 6 0 0 1 5 2.7"/><circle cx="17" cy="15" r="2.2"/><path d="M8 15.5c2 1.8 4.6 2.4 7 1.4M19.2 15.5c.8 1.2.4 2.6-.8 3.3"/>',
+  carer: '<circle cx="9" cy="4.5" r="2.2"/><path d="M5 21v-9a4 4 0 0 1 8 0v1.5"/><path d="M13 17h8M13 21v-5.5M21 21v-5.5"/><circle cx="16" cy="14.3" r="1.6"/>',
+  bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  upsetSun: '<circle cx="11" cy="13.5" r="7.5"/><path d="M8.5 12h.01M13.5 12h.01M8.6 17.2a3.4 3.4 0 0 1 4.8 0"/><path d="M17.8 3.2v1.6M21.5 6.5h-1.6M20.4 3.9l-1.1 1.1" stroke-width="1.2"/>',
+  contentSun: '<circle cx="11" cy="13.5" r="7.5"/><path d="M8.5 12h.01M13.5 12h.01M8.3 15.3a3.6 3.6 0 0 0 5.4 0"/><path d="M17.8 3.2v1.6M21.5 6.5h-1.6M20.4 3.9l-1.1 1.1" stroke-width="1.2"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8h.01"/>', alarm: '<circle cx="12" cy="13" r="7.5"/><path d="M12 10v6M9 13h6M4 5.5l3-2.5M20 5.5l-3-2.5"/>',
+  bowl: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 20h8M12 4v4"/>', feet: '<ellipse cx="8" cy="14" rx="3" ry="5"/><ellipse cx="16" cy="11" rx="3" ry="5"/>',
+  home: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>', reports: '<path d="M4 20h16M7 17V9M11 17V5M15 17v-6M19 17V8"/>', plans: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  insights: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z"/>', child: '<circle cx="12" cy="13" r="7"/><path d="M9.5 13h.01M14.5 13h.01M10 16c1.2.8 2.8.8 4 0"/>', berry: '<path d="M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3z"/><path d="M18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z"/>'
+};
+const F = { play: '<path d="M8 5l11 7-11 7z"/>', pause: '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>' };
+const ic = (n, s = 24, c = 'currentColor', w = 1.7) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+const fi = n => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${F[n]}</svg>`;
+const LOGO = '<svg class="logo" width="26" height="32" viewBox="0 0 28 34" aria-hidden="true"><path d="M14 12C10 6 5 4 1 4c2 5 7 8 13 8z" fill="#C9D20A"/><path d="M14 12c4-6 9-8 13-8-2 5-7 8-13 8z" fill="#C9D20A"/><circle cx="14" cy="22" r="10" fill="#2FBCD4"/></svg>';
+const TYPES = [['feed', 'Feed', '#EF4B7B'], ['diaper', 'Diaper', '#F5A623'], ['noise', 'Noise only', '#6B778C'], ['medicine', 'Medicine', '#7C6BD6'], ['comfort', 'Comfort', '#22B8CF'], ['other', 'Other', '#8A94A6']];
+const TY = k => TYPES.find(t => t[0] === k);
+const DET = { startMood: ['Upset', 'Content', 'Under 10 min to fall asleep', '10-20 min to fall asleep', 'Long time to fall asleep'], how: ['On own in bed', 'Nursing', 'Worn or held', 'Next to carer'], endMood: ['Woke up child', 'Upset', 'Content'] };
+const DICON = { startMood: ['upsetZ', 'contentZ', 'w10', 'w20', 'wLong'], how: ['crib', 'nursing', 'held', 'carer'], endMood: ['bell', 'upsetSun', 'contentSun'] };
+const GREY = '#3B4760';
+const H = 3600000;
+
+function fresh(mode) {
+  const n = Date.now();
+  const s = { v: 1, mode, status: 'idle', start: null, end: null, wakes: [], det: { startMood: [], how: null, endMood: null }, saved: false, screen: 'home', ar: n, av: n };
+  if (mode === 'demo') { const d = new Date(); d.setHours(19, 5, 0, 0); s.start = d.getTime(); s.av = s.start + (2 * 3600 + 14 * 60 + 37) * 1000; s.status = 'running'; }
+  return s;
+}
+let S = null;
+try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && j.v === 1) S = j; } catch (e) {}
+if (!S) S = fresh('demo');
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const now = () => S.av + (Date.now() - S.ar);
+const openWake = () => { const w = S.wakes[S.wakes.length - 1]; return w && w.e == null ? w : null; };
+const awake = t => S.wakes.reduce((a, w) => a + ((w.e ?? t) - w.s), 0);
+const sleepMs = () => { if (!S.start) return 0; const t = S.end ?? now(); return Math.max(0, t - S.start - awake(t)); };
+const pad = n => String(n).padStart(2, '0');
+const hms = ms => { const s = Math.floor(ms / 1000); return `${pad(Math.floor(s / 3600))} : ${pad(Math.floor(s / 60) % 60)} : ${pad(s % 60)}`; };
+const dur = ms => { if (ms < 60000) return `${Math.max(0, Math.round(ms / 1000))} sec`; const m = Math.round(ms / 60000), h = Math.floor(m / 60); return h ? `${h}h ${m % 60}m` : `${m} min`; };
+const clk = ms => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+const dayWord = ms => { const n = now(); if (sameDay(ms, n)) return 'Today'; if (sameDay(ms, n - 24 * H)) return 'Yesterday'; return new Date(ms).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
+const wakeName = w => w.type ? TY(w.type)[1] : 'Wake';
+
+function act(a) {
+  const t = now(), w = openWake();
+  if (a === 'start') { S.start = t; S.end = null; S.status = 'running'; }
+  if (a === 'pause' && S.status === 'running') { S.wakes.push({ s: t, e: null, type: null, feed: null }); S.status = 'paused'; }
+  if (a === 'resume' && w) { w.e = t; S.status = 'running'; }
+  if (a === 'stop') { if (w) w.e = t; S.end = t; S.status = 'stopped'; const ab = document.getElementById('addBody'); if (ab) ab.scrollTop = 0; }
+  if (a === 'clear') { Object.assign(S, { status: 'idle', start: null, end: null, wakes: [], det: { startMood: [], how: null, endMood: null }, saved: false }); }
+  store(); paint();
+}
+function go(screen) { S.screen = screen; S.pick = null; store(); paint(true); }
+
+const nav = on => `<nav class="nav">${[['home', 'Home'], ['reports', 'Reports'], ['plans', 'Sleep Plans'], ['insights', 'Insights'], ['child', 'Child'], ['berry', 'Berry']].map(([k, l]) => `<button data-a="${k === 'home' || k === 'reports' ? 'nav' : ''}" data-v="${k}" class="${on === k ? 'on' : ''}" ${k === 'home' || k === 'reports' ? '' : 'tabindex="-1" aria-disabled="true"'}>${ic(k, 22)}${l}</button>`).join('')}</nav>`;
+const kidHead = icons => `<header class="hd"><span class="av">J</span><span class="kid">John ${ic('down', 18, '#3B4760', 2)}</span>${LOGO}${icons ? `<span class="hicons">${ic('mail', 24)}${ic('gear', 24)}</span>` : ''}</header>`;
+
+function sleepCardSub() {
+  if (S.status === 'running') return `In progress · <span data-live="sdur">${dur(sleepMs())}</span>`;
+  if (S.status === 'paused') return `Paused · awake <span data-live="wdur">${dur(now() - openWake().s)}</span>`;
+  if (S.status === 'stopped') return S.saved ? `${clk(S.end)} · ${dur(sleepMs())}` : 'Stopped · tap to save';
+  return 'Tap to start a sleep';
+}
+function home() {
+  const st = S.status;
+  const big = st === 'running' ? ['Sleeping · <span data-live="sdur">' + dur(sleepMs()) + '</span>', `Night sleep started at ${clk(S.start)}`] : st === 'paused' ? ['Awake · <span data-live="wdur">' + dur(now() - openWake().s) + '</span>', 'Sleep is paused, not ended'] : st === 'stopped' ? [S.saved ? 'Good morning' : 'Sleep stopped', S.saved ? `John slept ${dur(sleepMs())}` : 'Save the night to see the summary'] : ['Bedtime near 7:00 PM', 'Start the sleep timer when John goes down'];
+  const cards = [['Bottle', '#FF6B3D', '#D9481C', 'feed', '2h 40m ago · 6oz'], ['Solids', '#C2416F', '#952750', 'bowl', '5h 10m ago · oatmeal, banana'], ['Diaper', '#F4C230', '#C9960E', 'diaper', '1h 50m ago · Wet'], ['Medicine', '#29BFCB', '#168C96', 'medicine', '1d ago · Vitamin D'], ['Growth', '#22DD5F', '#12A843', 'feet', '24 days ago · 2ft 6in']];
+  return `<div class="scr">${kidHead(true)}<div class="body"><div class="ss"><span class="pill">SweetSpot</span><b>${big[0]}</b><span class="sl">${big[1]}</span><span class="moon">${ic('moon', 90, '#BDEBF4', 0).replace('fill="none"', 'fill="#BDEBF4"')}</span></div>
+  <div class="cards"><button class="tc" style="background:#3BCBE5" data-a="opensleep">${ic('sleep', 72, '#1E9FB8', 1.3)}<b>Sleep</b><small>${sleepCardSub()}</small></button>
+  ${cards.map(([t, c, d, i, s]) => `<div class="tc static" style="background:${c}">${ic(i, 72, d, 1.3)}<b>${t}</b><small>${s}</small></div>`).join('')}</div></div>${nav('home')}</div>`;
+}
+
+// ---------- Add sleep ----------
+function addShell() {
+  return `<div class="scr" id="add"><header class="hd"><button class="x" data-a="nav" data-v="home" aria-label="Close">${ic('x', 22, '#3B4760', 2)}</button><span class="ttl">Add sleep</span><span class="faq">FAQ</span></header>
+  <div class="body" id="addBody"><div id="rows"></div><div class="zone"><div class="status" id="statusLine"></div>
+  <div class="timer"><div class="dig" id="dig" data-live="sleep">00 : 00 : 00</div><div class="units"><span>HOURS</span><span>MIN</span><span>SEC</span></div></div>
+  <div class="pillw" id="pill"></div>
+  <div class="ctrls"><button class="cb" id="bA"><span class="in"></span></button><button class="cb" id="bB"><span class="in"></span></button></div>
+  <p class="help" id="help"></p></div>
+  <div class="links"><span id="resetWrap"></span><button class="lk" data-a="details">${ic('pen', 16)} Add Details</button></div>
+  <div class="sheet" id="details"></div></div><div id="bottom"></div></div>`;
+}
+function setBtn(el, cls, act, icon, label) {
+  el.className = 'cb ' + cls; el.dataset.a = act || ''; el.setAttribute('aria-label', label);
+  el.firstChild.innerHTML = cls === 'hide' ? '' : fi(icon) + `<span>${label}</span>`;
+}
+function paintAdd() {
+  const st = S.status, t = now();
+  document.getElementById('add').classList.toggle('stopped', st === 'stopped');
+  document.getElementById('rows').innerHTML =
+    `<div class="row"><span>Start Time</span>${S.start ? `<u>${dayWord(S.start)}, ${clk(S.start)}</u>` : '<u class="ph">Set time</u>'}</div>` +
+    `<div class="row"><span>End Time</span>${S.end ? `<u>${dayWord(S.end)}, ${clk(S.end)}</u>` : S.start ? '<u class="ph">Running</u>' : '<u class="ph">Set time</u>'}</div>`;
+  const n = S.wakes.length;
+  document.getElementById('statusLine').innerHTML = st === 'idle' ? '<span class="chip">John has been up for 3h 35m</span>' : `<span class="chip">${ic('moon', 13, '#157A8C', 2)} Night sleep · ${n ? `${n} wake${n === 1 ? '' : 's'}${st === 'stopped' ? '' : ' so far'}` : 'no wakes yet'}</span>`;
+  document.getElementById('dig').classList.toggle('dim', st === 'paused');
+  document.getElementById('pill').innerHTML = st === 'paused' ? `<span class="chip">${ic('moon', 13, '#157A8C', 2)} Awake <span data-live="wake">${hms(t - openWake().s)}</span></span>` : '';
+  const A = document.getElementById('bA'), B = document.getElementById('bB');
+  if (st === 'idle') { setBtn(A, 'big', 'start', 'play', 'START'); setBtn(B, 'hide', '', 'stop', 'STOP'); }
+  if (st === 'running') { setBtn(A, 'small', 'pause', 'pause', 'PAUSE'); setBtn(B, 'big', 'stop', 'stop', 'STOP'); }
+  if (st === 'paused') { setBtn(A, 'big', 'resume', 'play', 'RESUME'); setBtn(B, 'small', 'stop', 'stop', 'STOP'); }
+  if (st === 'stopped') { setBtn(A, 'hide', '', 'play', ''); setBtn(B, 'hide', '', 'stop', ''); }
+  document.getElementById('help').textContent = st === 'idle' ? 'Tap START when John falls asleep.' : st === 'running' ? 'Pause for a feed, change or comfort. The night stays one sleep.' : st === 'paused' ? 'The sleep timer is on hold while John is awake.' : `Sleep ended at ${clk(S.end)}. Add details, then save.`;
+  document.getElementById('resetWrap').innerHTML = st === 'idle' ? '' : '<button class="lk reset" data-a="clear">Reset</button>';
+  document.getElementById('bottom').innerHTML = st === 'stopped' ? '<div class="foot"><button class="save" data-a="savesleep">Save</button></div>' : nav('home');
+  paintDetails();
+  tick();
+}
+function paintDetails() {
+  const w = openWake() || S.wakes[S.wakes.length - 1];
+  const row = g => `<div class="drow">${DET[g].map((v, i) => { const on = g === 'startMood' ? S.det[g].includes(v) : S.det[g] === v; return `<button class="dopt" data-a="det" data-g="${g}" data-v="${esc(v)}" aria-pressed="${on}"><span class="ib">${ic(DICON[g][i], 34, GREY, 1.5)}</span><span>${esc(v)}</span></button>`; }).join('')}</div>`;
+  const sub = !w ? 'Tap PAUSE when John wakes, then choose what happened.' : openWake() ? `This wake · started ${clk(w.s)}` : `Last wake · ${clk(w.s)} · ${dur(w.e - w.s)}`;
+  document.getElementById('details').innerHTML = `<h2>Details</h2><div class="opt">Optional</div><span class="info">${ic('info', 22, '#9AA3B2', 1.5)}</span>
+  <div class="dsec"><h3 class="caps">Start of sleep</h3>${row('startMood')}</div>
+  <div class="dsec"><h3>How it happened</h3>${row('how')}</div>
+  <div class="dsec gap"><h3 class="caps">Interruption</h3><div class="sub">${sub}</div><div class="drow">${TYPES.map(([k, l]) => `<button class="dopt" data-a="type" data-v="${k}" aria-pressed="${!!w && w.type === k}" ${w ? '' : 'disabled'}><span class="ib">${ic(k, 34, GREY, 1.5)}</span><span>${l}</span></button>`).join('')}</div></div>
+  <div class="dsec gap"><h3 class="caps">End of sleep</h3>${row('endMood')}</div>
+  <div class="note2">+ add note</div>`;
+}
+
+// ---------- Night summary ----------
+function summary() {
+  const wakes = S.wakes, total = sleepMs(), aw = awake(S.end);
+  let longest = 0, prev = S.start;
+  for (const w of wakes) { longest = Math.max(longest, w.s - prev); prev = w.e; }
+  longest = Math.max(longest, S.end - prev);
+  const seg = ms => `<div class="tt"></div><div class="rail"><i style="height:${Math.min(90, 26 + ms / H * 8)}px"></i></div><div class="seglab">${dur(ms)} asleep</div>`;
+  let rows = `<div class="tt">${clk(S.start)}</div><div class="rail"><span class="dot">${ic('moon', 20, '#22B8CF')}</span></div><div class="ms"><b>Fell asleep</b><small>${esc([...S.det.startMood, S.det.how].filter(Boolean).join(' · ') || 'No details added')}</small></div>`;
+  prev = S.start;
+  wakes.forEach((w, i) => {
+    rows += seg(w.s - prev);
+    const ty = w.type ? TY(w.type) : null, col = ty ? ty[2] : '#8A94A6';
+    const needs = !w.type ? 'Add type' : (w.type === 'feed' && !w.feed) ? 'Add details' : null;
+    const detail = w.type === 'feed' ? (w.feed ? (w.feed.mode === 'bottle' ? `Bottle · ${w.feed.kind} · ${w.feed.amt} ${w.feed.unit}` : `Nursing · ${w.feed.side}`) : 'Bottle · no amount yet') : !w.type ? 'What happened during this wake?' : '';
+    rows += `<div class="tt">${clk(w.s)}</div><div class="rail"><i></i></div><div><button class="wc" data-a="wake" data-i="${i}"><span class="th" style="background:${col}22">${ic(w.type || 'other', 28, col)}</span><span class="inf"><b>${wakeName(w)}</b><span class="tm">${clk(w.s)} · ${dur(w.e - w.s)}</span>${detail ? `<span class="dt">${esc(detail)}</span>` : ''}<span class="pl ${needs ? 'todo' : 'ok'}">${needs || 'Logged'}</span></span>${ic('right', 20, '#8A94A6')}</button></div>`;
+    prev = w.e;
+  });
+  rows += seg(S.end - prev) + `<div class="tt">${clk(S.end)}</div><div class="rail"><span class="dot">${ic('sun', 20, '#F5A623')}</span></div><div class="ms"><b>Woke for the day</b><small>${esc(S.det.endMood || 'No details added')}</small></div>`;
+  const pick = S.pick != null ? `<div class="ov" data-a="closepick"><div class="pick" role="dialog" aria-label="Choose what happened"><h3>What happened at ${clk(wakes[S.pick].s)}?</h3><div class="tiles">${TYPES.map(([k, l, c]) => `<button class="tile" data-a="settype" data-v="${k}" aria-pressed="${wakes[S.pick].type === k}">${ic(k, 30, GREY, 1.5)}${l}</button>`).join('')}</div></div></div>` : '';
+  return `<div class="scr"><header class="hd"><button class="x" data-a="nav" data-v="add" aria-label="Back">${ic('back', 22, '#3B4760', 2)}</button><span class="ttl">Night summary</span></header>
+  <div class="body"><div class="gray"><div class="sum"><small>${new Date(S.start).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</small><b>${dur(total)} asleep</b><span>${wakes.length} wake${wakes.length === 1 ? '' : 's'} · ${dur(aw)} awake · longest stretch ${dur(longest)}</span></div><div class="tl">${rows}</div></div></div>
+  <div class="foot"><button class="save" data-a="savenight">Save night</button></div>${pick}</div>`;
+}
+
+// ---------- Edit feeding ----------
+let D = null;
+function feedScreen() {
+  const w = S.wakes[S.edit];
+  if (!D) D = w.feed ? { ...w.feed } : { mode: 'bottle', kind: 'Formula', unit: 'oz', amt: 4, side: 'Both' };
+  const max = D.unit === 'oz' ? 12 : 360, stp = D.unit === 'oz' ? 0.25 : 5;
+  const body = D.mode === 'bottle' ? `<div class="frow nb"><span>Type:</span><button class="lnk" data-a="fd" data-k="kind" data-v="${D.kind === 'Formula' ? 'Breast milk' : 'Formula'}" aria-label="Type: ${D.kind}. Tap to change">${D.kind}</button></div>
+    <div class="unit" role="group" aria-label="Unit">${['oz', 'mL'].map(u => `<button data-a="fd" data-k="unit" data-v="${u}" aria-pressed="${D.unit === u}">${u}</button>`).join('')}</div>
+    <div class="amt"><span>Amount<small>optional</small></span><b id="amt">${fmtAmt()}</b></div>
+    <input type="range" id="rng" min="0" max="${max}" step="${stp}" value="${D.amt}" style="--p:${D.amt / max * 100}%" aria-label="Amount"><div class="scale"><span>0</span><span>${max}</span></div>`
+    : `<div class="frow"><span>Side:</span><span style="display:flex;gap:18px">${['Left', 'Right', 'Both'].map(k => `<button class="lnk" data-a="fd" data-k="side" data-v="${k}" aria-pressed="${D.side === k}" style="${D.side === k ? 'font-weight:700' : 'border-color:transparent;color:#8A94A6'}">${k}</button>`).join('')}</span></div>`;
+  return `<div class="scr"><header class="hd"><button class="x" data-a="nav" data-v="summary" aria-label="Close">${ic('x', 22, '#3B4760', 2)}</button><span class="ttl">Edit feeding</span><span class="hicons">${ic('alarm', 24, '#3B4760', 1.5)}</span></header>
+  <div class="body"><div class="segc" role="group" aria-label="Feeding type">${[['nursing', 'Nursing'], ['bottle', 'Bottle']].map(([k, l]) => `<button data-a="fd" data-k="mode" data-v="${k}" aria-pressed="${D.mode === k}">${l}</button>`).join('')}</div>
+  <div class="frow"><span>Start Time</span><u>${dayWord(w.s)}, ${clk(w.s)}</u></div>${body}<div class="nbox"><input class="ntxt" placeholder="+ add note" aria-label="Note"></div></div>
+  <div class="foot"><button class="save" data-a="savefeed">Save</button></div></div>`;
+}
+const fmtAmt = () => D.unit === 'oz' ? `${Number(D.amt).toFixed(2)} oz` : `${D.amt} mL`;
+
+// ---------- Reports ----------
+function reports() {
+  const t = now(), start = S.start ?? t;
+  const c0 = new Date(start); if (c0.getHours() < 7) c0.setDate(c0.getDate() - 1); c0.setHours(7, 0, 0, 0);
+  const selCol = c0.getTime(), cols = [];
+  for (let i = -5; i <= 1; i++) { const d = new Date(selCol); d.setDate(d.getDate() + i); cols.push(d.getTime()); }
+  const pct = (ms, c) => Math.max(0, Math.min(100, (ms - c) / (24 * H) * 100));
+  const rnd = s => { const x = Math.sin(s) * 10000; return x - Math.floor(x); };
+  const bar = (c, a, b, cls) => `<div class="bar ${cls}" style="top:${pct(a, c)}%;height:${Math.max(0.6, pct(b, c) - pct(a, c))}%"></div>`;
+  const live = S.status !== 'stopped';
+  const colHtml = cols.map((c, i) => {
+    let h = '';
+    if (i < 5) { const r = k => rnd(c / 1e7 + k); h += bar(c, c + (2.2 + r(1) * .7) * H, c + (3.3 + r(2) * .5) * H, 'nap') + bar(c, c + (5.7 + r(3) * .6) * H, c + (7.2 + r(4) * .6) * H, 'nap') + bar(c, c + (11.85 + r(5) * .5) * H, c + (23.1 + r(6) * .7) * H, 'night'); }
+    if (i === 5 && S.start) {
+      h += bar(c, S.start, S.end ?? t, live ? 'live' : 'sel');
+      S.wakes.forEach(w => { const ty = w.type ? TY(w.type) : TYPES[5]; h += `<div class="tick" style="top:${pct(w.s, c)}%"></div><span class="mk" style="top:${pct(w.s, c)}%;color:${ty[2]}" title="${wakeName(w)} ${clk(w.s)}">${ic(w.type || 'other', 14, ty[2], 1.8)}</span>`; });
+    }
+    return `<div class="col">${h}</div>`;
+  }).join('');
+  const labels = ['7am', '9am', '11am', '1pm', '3pm', '5pm', '7pm', '9pm', '11pm', '1am', '3am', '5am'];
+  const grid = labels.map((l, i) => `<div class="gl" style="top:${i / 12 * 100}%"></div><div class="lb" style="top:${i / 12 * 100}%">${l}</div>`).join('');
+  const days = cols.map((c, i) => { const d = new Date(c); return `<div class="${i === 5 ? 'on' : ''}">${d.toLocaleDateString('en-US', { weekday: 'short' })}<br>${d.getDate()}</div>`; }).join('');
+  const wl = S.wakes.map(w => { const ty = w.type ? TY(w.type) : TYPES[5]; const ex = w.type === 'feed' && w.feed ? (w.feed.mode === 'bottle' ? ` · ${w.feed.amt} ${w.feed.unit} ${w.feed.kind.toLowerCase()}` : ` · nursing, ${w.feed.side.toLowerCase()}`) : ''; return `<div class="wl">${ic(w.type || 'other', 16, ty[2])}${wakeName(w)} · ${clk(w.s)} · ${dur((w.e ?? t) - w.s)}${esc(ex)}</div>`; }).join('');
+  const entry = S.start ? `<div class="entry ${live ? 'live' : ''}"><div class="eh">${ic('moon', 28, '#22B8CF')}<div class="t"><div>${live ? 'John is asleep · ' : 'John slept '}<span data-live="sdur">${dur(sleepMs())}</span></div><div>${clk(S.start)} - ${S.end ? clk(S.end) : 'now'}</div></div>${ic('right', 20, '#8A94A6')}</div>${S.wakes.length ? `<div class="wl">${S.wakes.length} wake${S.wakes.length === 1 ? '' : 's'} · ${dur(awake(S.end ?? t))} awake</div>${wl}` : '<div class="wl">No wakes logged</div>'}</div>` : '<div class="entry"><div class="wl">No sleep logged yet. Start one from Home.</div></div>';
+  const d0 = new Date(selCol);
+  return `<div class="scr">${kidHead(false)}<div style="display:flex;align-items:center;padding-right:12px"><div class="tabs">${['Day', 'Week', 'List', 'Summary'].map(x => `<button class="${x === 'Week' ? 'on' : ''}" ${x === 'Week' ? 'aria-pressed="true"' : 'tabindex="-1"'}>${x}</button>`).join('')}</div>${ic('filter', 26, '#8A94A6')}</div>
+  <div class="body"><div class="wk"><div class="mo">${d0.toLocaleDateString('en-US', { month: 'short' })}<br>${d0.getFullYear()}</div>${days}</div>
+  <div class="chart">${grid}<div class="cols">${colHtml}</div></div>${entry}</div>${nav('reports')}</div>`;
+}
+
+// ---------- paint, events, tick ----------
+let shown = null;
+function paint(scrollTop) {
+  if (S.screen === 'feed' && S.edit == null) S.screen = 'summary';
+  if (S.screen === 'summary' && S.status !== 'stopped') S.screen = 'add';
+  if (S.screen === 'add') { if (shown !== 'add') { phone.innerHTML = addShell(); } paintAdd(); }
+  else { phone.innerHTML = S.screen === 'home' ? home() : S.screen === 'summary' ? summary() : S.screen === 'feed' ? feedScreen() : reports(); }
+  if (scrollTop) { const b = phone.querySelector('.body'); if (b) b.scrollTop = 0; }
+  shown = S.screen;
+  document.getElementById('mDemo').setAttribute('aria-pressed', S.mode === 'demo');
+  document.getElementById('mFresh').setAttribute('aria-pressed', S.mode === 'fresh');
+  tick();
+}
+function tick() {
+  const t = now(), w = openWake();
+  const sb = document.getElementById('sbTime'), st = new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/, '');
+  if (sb.textContent !== st) sb.textContent = st;
+  phone.querySelectorAll('[data-live]').forEach(el => {
+    const k = el.dataset.live;
+    const v = k === 'sleep' ? hms(sleepMs()) : k === 'wake' ? (w ? hms(t - w.s) : '') : k === 'sdur' ? dur(sleepMs()) : k === 'wdur' ? (w ? dur(t - w.s) : '') : null;
+    if (v != null && el.textContent !== v) el.textContent = v;
+  });
+}
+setInterval(tick, 250);
+setInterval(() => { if (S.screen === 'reports' && S.status !== 'stopped') paint(); }, 30000);
+
+phone.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b || !b.dataset.a) return;
+  const a = b.dataset.a, v = b.dataset.v;
+  if (a === 'nav') { if (v === 'summary') D = null; return go(v); }
+  if (a === 'opensleep') { if (S.saved) act('clear'); return go('add'); }
+  if (['start', 'pause', 'resume', 'stop', 'clear'].includes(a)) return act(a);
+  if (a === 'details') { const body = document.getElementById('addBody'), d = document.getElementById('details'); body.scrollTo({ top: d.offsetTop - 4, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return; }
+  if (a === 'det') { const g = b.dataset.g; if (g === 'startMood') { const arr = S.det[g]; const i = arr.indexOf(v); i < 0 ? arr.push(v) : arr.splice(i, 1); } else S.det[g] = S.det[g] === v ? null : v; store(); return paintDetails(); }
+  if (a === 'type') { const w = openWake() || S.wakes[S.wakes.length - 1]; if (w) { w.type = w.type === v ? null : v; store(); paintDetails(); } return; }
+  if (a === 'savesleep') return go('summary');
+  if (a === 'wake') { const i = +b.dataset.i, w = S.wakes[i]; if (w.type === 'feed') { S.edit = i; D = null; return go('feed'); } S.pick = i; return paint(); }
+  if (a === 'closepick') { if (e.target === b) { S.pick = null; paint(); } return; }
+  if (a === 'settype') { const w = S.wakes[S.pick]; w.type = v; const i = S.pick; S.pick = null; store(); if (v === 'feed') { S.edit = i; D = null; return go('feed'); } return paint(); }
+  if (a === 'fd') { const k = b.dataset.k; if (k === 'unit' && D.unit !== v) D.amt = v === 'mL' ? Math.round(D.amt * 29.5735 / 5) * 5 : Math.round(D.amt / 29.5735 * 4) / 4; D[k] = v; return paint(); }
+  if (a === 'savefeed') { S.wakes[S.edit].feed = { ...D }; D = null; S.edit = null; store(); return go('summary'); }
+  if (a === 'savenight') { S.saved = true; store(); return go('reports'); }
+});
+phone.addEventListener('input', e => { if (e.target.id === 'rng') { D.amt = +e.target.value; e.target.style.setProperty('--p', (D.amt / +e.target.max * 100) + '%'); document.getElementById('amt').textContent = fmtAmt(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.pick != null) { S.pick = null; paint(); } });
+document.getElementById('mDemo').onclick = () => { S = fresh('demo'); D = null; shown = null; store(); paint(true); };
+document.getElementById('mFresh').onclick = () => { S = fresh('fresh'); D = null; shown = null; store(); paint(true); };
+document.getElementById('reset').onclick = () => { S = fresh(S.mode); D = null; shown = null; store(); paint(true); };
+document.getElementById('skip').onclick = () => { S.av += H; store(); if (S.screen === 'add') paintAdd(); else paint(); };
+const fit = () => { const d = document.getElementById('device'), e = document.body.classList.contains('embed'); d.style.zoom = e ? Math.min(1, (innerHeight - 20) / 876, (innerWidth - 8) / 417) : ''; };
+addEventListener('resize', fit);
+addEventListener('hashchange', () => { document.body.classList.toggle('embed', location.hash === '#embed'); fit(); });
+fit();
+paint();
+}
+</script>
+</body>
+</html>
